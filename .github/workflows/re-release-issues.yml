@@ -37,7 +37,7 @@ jobs:
 
     steps:
       - name: Re-release selected open issues
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           INPUT_ISSUE_NUMBER: ${{ inputs.issue_number }}
           INPUT_LABEL: ${{ inputs.label }}

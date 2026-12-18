@@ -56,7 +56,7 @@ jobs:
 
       - name: Open issue on test failure
         if: steps.run_tests.outputs.exit_code != '0'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const fs = require('fs');
