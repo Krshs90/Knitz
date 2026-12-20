@@ -4,6 +4,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('aiHub', {
   getSnapshot: () => ipcRenderer.invoke('hub:get-snapshot'),
+  getAppUpdateStatus: () => ipcRenderer.invoke('hub:get-app-update-status'),
+  runAppUpdate: () => ipcRenderer.invoke('hub:run-app-update'),
   getPageHealth: () => ipcRenderer.invoke('hub:get-page-health'),
   getIncident: () => ipcRenderer.invoke('hub:get-incident'),
   dismissIncident: (id) => ipcRenderer.invoke('hub:dismiss-incident', id),
@@ -107,6 +109,11 @@ contextBridge.exposeInMainWorld('aiHub', {
     const listener = (_event, snapshot) => callback(snapshot);
     ipcRenderer.on('hub:snapshot', listener);
     return () => ipcRenderer.removeListener('hub:snapshot', listener);
+  },
+  onAppUpdateStatus: (callback) => {
+    const listener = (_event, status) => callback(status);
+    ipcRenderer.on('hub:app-update-status', listener);
+    return () => ipcRenderer.removeListener('hub:app-update-status', listener);
   },
   onToast: (callback) => {
     const listener = (_event, toast) => callback(toast);
