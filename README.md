@@ -83,6 +83,8 @@ Something not working? [Report a problem](https://github.com/hubforge-labs/Knitz
 
 Want the app to do something new? [Suggest an idea](https://github.com/hubforge-labs/Knitz/issues/new?template=feature_request.yml).
 
+Need to reach us privately (support, security, or conduct)? Email [support@hubforge.tech](mailto:support@hubforge.tech) or see [SECURITY.md](SECURITY.md).
+
 ---
 
 <p align="center">
