@@ -2057,13 +2057,7 @@ function escapeHtml(str) {
 
   $('btn-page-health-report').addEventListener('click', () => {
     const data = getActivePageHealth();
-    if (!data) return;
-    const name = providerName(data.providerId);
-    const title = `${name} page changed: can't find ${data.missing.join(', ')}`;
-    const summary = `The app showed "${name} changed its page". Missing: ${data.missing.join(', ')}.`;
-    const url = 'https://github.com/hubforge-labs/ai-account-hub/issues/new'
-      + `?template=bug_report.yml&title=${encodeURIComponent(title)}&summary=${encodeURIComponent(summary)}`;
-    window.open(url, '_blank');
+    if (data) window.aiHub.reportBug({ viewKey: data.viewKey }).catch(() => {});
   });
   $('btn-page-health-dismiss').addEventListener('click', () => {
     const data = getActivePageHealth();
@@ -2082,6 +2076,59 @@ function escapeHtml(str) {
       renderPageHealthBanner();
     }).catch(() => {});
   }
+
+  /* ---------- bug report prompt ---------- */
+
+  const incidentBannerEl = $('incident-banner');
+  let currentIncident = null;
+
+  function renderIncidentBanner() {
+    if (!currentIncident) {
+      incidentBannerEl.classList.add('hidden');
+    } else {
+      $('incident-title').textContent = currentIncident.title || 'Something went wrong';
+      incidentBannerEl.classList.remove('hidden');
+    }
+    requestAnimationFrame(syncStageBounds);
+  }
+
+  $('btn-incident-report').addEventListener('click', async () => {
+    if (!currentIncident) return;
+    const id = currentIncident.id;
+    let opened = false;
+    try { opened = await window.aiHub.reportBug({ id }); } catch (_) { /* leave the prompt up to retry */ }
+    if (opened && currentIncident && currentIncident.id === id) {
+      currentIncident = null;
+      renderIncidentBanner();
+    }
+  });
+  $('btn-incident-dismiss').addEventListener('click', () => {
+    if (!currentIncident) return;
+    const id = currentIncident.id;
+    currentIncident = null;
+    renderIncidentBanner();
+    window.aiHub.dismissIncident(id).catch(() => {});
+  });
+  window.aiHub.onIncident((incident) => {
+    currentIncident = incident || null;
+    renderIncidentBanner();
+  });
+  window.aiHub.getIncident().then((incident) => {
+    currentIncident = incident || null;
+    renderIncidentBanner();
+  }).catch(() => {});
+
+  // Uncaught errors in this window. Main filters noise and decides whether to prompt.
+  window.addEventListener('error', (e) => {
+    if (e.error || e.message) window.aiHub.sendRendererError({ message: e.message || '', stack: e.error && e.error.stack });
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const reason = e.reason;
+    window.aiHub.sendRendererError({
+      message: (reason && reason.message) || String(reason || ''),
+      stack: reason && reason.stack
+    });
+  });
 
   /* ---------- projects ---------- */
 

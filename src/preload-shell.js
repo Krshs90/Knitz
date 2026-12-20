@@ -5,6 +5,10 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('aiHub', {
   getSnapshot: () => ipcRenderer.invoke('hub:get-snapshot'),
   getPageHealth: () => ipcRenderer.invoke('hub:get-page-health'),
+  getIncident: () => ipcRenderer.invoke('hub:get-incident'),
+  dismissIncident: (id) => ipcRenderer.invoke('hub:dismiss-incident', id),
+  reportBug: (payload) => ipcRenderer.invoke('hub:report-bug', payload),
+  sendRendererError: (payload) => ipcRenderer.send('hub:renderer-error', payload),
   selectProvider: (providerId) => ipcRenderer.invoke('hub:select-provider', providerId),
   selectAccount: (accountId, providerId) => ipcRenderer.invoke('hub:select-account', { accountId, providerId }),
 
@@ -144,6 +148,11 @@ contextBridge.exposeInMainWorld('aiHub', {
     const listener = (_event, state) => callback(state);
     ipcRenderer.on('hub:sso-batch-state', listener);
     return () => ipcRenderer.removeListener('hub:sso-batch-state', listener);
+  },
+  onIncident: (callback) => {
+    const listener = (_event, incident) => callback(incident);
+    ipcRenderer.on('hub:incident', listener);
+    return () => ipcRenderer.removeListener('hub:incident', listener);
   },
   onPageHealth: (callback) => {
     const listener = (_event, entries) => callback(entries);

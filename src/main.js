@@ -14,6 +14,7 @@ const {
   safeStorage
 } = require('electron');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 function createAttachmentPreview(buffer, mimeType) {
@@ -105,6 +106,7 @@ const {
   isAllowedAiViewNavigation,
   isSafeExternalUrl
 } = require('./web-security');
+const bugReport = require('./bug-report');
 
 const IS_TEST_SMOKE = process.argv.includes('--smoke-test');
 const CLI_DATA_DIR_ARG = process.argv.find((a) => a.startsWith('--data-dir='));
@@ -180,6 +182,52 @@ function getPageHealthSnapshot() {
 function broadcastPageHealth() {
   broadcast('hub:page-health', getPageHealthSnapshot());
 }
+
+// ---------- bug reporting (see src/bug-report.js) ----------
+// Problems the app notices (crashes, uncaught errors, a page that changed) become one quiet
+// "Report bug" prompt. Nothing is sent: the button opens a prefilled GitHub issue to review.
+const incidentTracker = bugReport.createIncidentTracker();
+const redactOpts = () => {
+  let userName = '';
+  try { userName = os.userInfo().username; } catch (_) { /* no user entry */ }
+  return { homeDir: os.homedir(), userName };
+};
+
+function publicIncident(incident) {
+  return incident ? { id: incident.id, kind: incident.kind, title: incident.title, providerId: incident.providerId } : null;
+}
+
+function recordIncident({ kind, title, error, message, providerId = null }) {
+  if (IS_TEST_SMOKE) return;
+  try {
+    const summary = error !== undefined
+      ? bugReport.summarizeError(error, redactOpts())
+      : { message: bugReport.clip(bugReport.redact(message || '', redactOpts()), 300), detail: '' };
+    const incident = incidentTracker.record({ kind, message: summary.message, detail: summary.detail, providerId });
+    if (!incident) return;
+    incident.title = title || summary.message;
+    incident.summary = `${incident.title}\n\n${summary.message}`;
+    broadcast('hub:incident', publicIncident(incident));
+  } catch (err) {
+    console.warn(`[bug-report] could not record incident: ${err && err.message}`);
+  }
+}
+
+function openReport(incident) {
+  const url = bugReport.buildReportUrl(incident, { version: app.getVersion() });
+  if (!isSafeExternalUrl(url)) return false;
+  shell.openExternal(url).catch((err) => console.warn(`[bug-report] could not open the browser: ${err && err.message}`));
+  return true;
+}
+
+process.on('uncaughtException', (err) => {
+  console.error('[uncaughtException]', err && err.stack ? err.stack : err);
+  recordIncident({ kind: 'main-error', title: 'The app hit an unexpected error', error: err });
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[unhandledRejection]', reason && reason.stack ? reason.stack : reason);
+  recordIncident({ kind: 'main-error', title: 'The app hit an unexpected error', error: reason });
+});
 let activeViewKey = null;
 
 // Connectivity & load-failure tracking per WebContentsView / OAuth popup
@@ -1148,7 +1196,15 @@ function attachLoadFailurePage(webContents, providerId, { viewKey = null, accoun
   });
 
   webContents.on('render-process-gone', (_e, details) => {
-    if (details && details.reason === 'clean-exit') return;
+    if (details && bugReport.BENIGN_EXIT_REASONS.has(details.reason)) return;
+    if (!isPopup) {
+      recordIncident({
+        kind: 'render-crash',
+        title: `${PROVIDERS[providerId] ? PROVIDERS[providerId].name : 'A'} page crashed`,
+        message: `Page process exited: ${details && details.reason ? details.reason : 'crashed'}`,
+        providerId
+      });
+    }
     showFailure(lastHttpUrl, {
       isCrash: true,
       errorDescription: details && details.reason ? details.reason : 'crashed'
@@ -2147,6 +2203,53 @@ function registerIpcHandlers() {
   ipc.handle('hub:get-snapshot', () => store.getSnapshot());
 
   ipc.handle('hub:get-page-health', () => getPageHealthSnapshot());
+
+  ipc.handle('hub:get-incident', () => publicIncident(incidentTracker.getCurrent()));
+
+  ipc.handle('hub:dismiss-incident', (_e, id) => {
+    incidentTracker.resolve(String(id));
+    broadcast('hub:incident', null);
+    return true;
+  });
+
+  // Opens the prefilled issue. The report is built here from what main knows (never from text
+  // the page sends), either for the current incident or for a page-health entry.
+  ipc.handle('hub:report-bug', (_e, payload) => {
+    const { id, viewKey } = payload || {};
+    if (typeof viewKey === 'string') {
+      const entry = pageHealthByView.get(viewKey);
+      const providerId = viewKey.split('::')[0];
+      if (!entry || entry.healthy || !PROVIDER_IDS.includes(providerId)) return false;
+      const name = PROVIDERS[providerId].name;
+      const missing = entry.missing.join(', ');
+      return openReport({
+        kind: 'page-changed',
+        providerId,
+        title: `${name} page changed: can't find ${missing}`,
+        summary: `The app showed "${name} changed its page". Missing: ${missing}.`,
+        message: `Missing on page: ${missing}`,
+        detail: ''
+      });
+    }
+    const incident = incidentTracker.getCurrent();
+    if (!incident || incident.id !== String(id)) return false;
+    const opened = openReport(incident);
+    if (opened) {
+      incidentTracker.resolve(incident.id);
+      broadcast('hub:incident', null);
+    }
+    return opened;
+  });
+
+  // Uncaught errors in the shell UI itself
+  ipc.on('hub:renderer-error', (_e, payload) => {
+    if (!payload || typeof payload !== 'object') return;
+    recordIncident({
+      kind: 'ui-error',
+      title: 'The app window hit an unexpected error',
+      error: { message: String(payload.message || '').slice(0, 500), stack: String(payload.stack || '').slice(0, 3000) }
+    });
+  });
 
   ipc.handle('hub:select-provider', (_e, providerId) => {
     switchProviderAndShow(providerId);
