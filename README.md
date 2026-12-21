@@ -89,6 +89,6 @@ Need to reach us privately (support, security, or conduct)? Email [support@hubfo
 
 <p align="center">
   Free and open source under <a href="LICENSE">GPL-3.0</a>.
-  Built by everyone who contributes.<br>
+  Built by <a href="https://github.com/hubforge-labs">HubForge Labs</a> and everyone who contributes.<br>
   Want to help build it? Read <a href="CONTRIBUTING.md">CONTRIBUTING.md</a>.
 </p>

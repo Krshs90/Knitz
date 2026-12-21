@@ -33,7 +33,7 @@
   "build": {
     "appId": "com.knitz.app",
     "productName": "Knitz",
-    "copyright": "Copyright (C) 2026 Knitz contributors",
+    "copyright": "Copyright (C) 2026 HubForge Labs and contributors",
     "publish": [
       {
         "provider": "github",
@@ -106,6 +106,6 @@
     "type": "git",
     "url": "https://github.com/hubforge-labs/Knitz.git"
   },
-  "author": "Knitz contributors",
+  "author": "HubForge Labs",
   "license": "GPL-3.0-only"
 }
