@@ -89,6 +89,6 @@ Need to reach us privately (support, security, or conduct)? Email [support@hubfo
 
 <p align="center">
   Free and open source under <a href="LICENSE">GPL-3.0</a>.
-  Built and maintained by Claire Jem Dedicatoria and Jerald Huerte.<br>
+  Built by everyone who contributes.<br>
   Want to help build it? Read <a href="CONTRIBUTING.md">CONTRIBUTING.md</a>.
 </p>
